@@ -78,7 +78,7 @@ test('legacy root settings are preserved and backup remains enabled by default',
     const settings = await BD.settings.getSettings();
     assert.equal(settings.saveRoot, 'OldBackups');
     assert.equal(settings.backupEnabled, true);
-    assert.equal(settings.saveMode, 'inherit');
+    assert.equal(settings.saveMode, 'automatic');
     assert.equal(settings.perFileDelayMs, 0);
     assert.equal(settings.cooldownAfterEachMessageMs, 0);
 });
@@ -348,4 +348,58 @@ test('failure to open progress stops the run before any backup or deletion', asy
     assert.equal(api.runtime.onMessage.listeners.size, listeners);
     assert.equal(api.windows.onRemoved.listeners.size, 0);
     assert.ok(calls.notices.some(n => n.message.includes('window failed')));
+});
+
+test('the former inherit default migrates to automatic saving; an explicit later choice is kept', async () => {
+    const legacy = fixture({ stored: { 'settings.saveMode': 'inherit', 'settings.backupEnabled': true } });
+    assert.equal((await legacy.BD.settings.getSettings()).saveMode, 'automatic');
+    const current = fixture();
+    await current.BD.settings.setSettings({ saveMode: 'inherit' });
+    assert.equal(current.stored['settings.version'], 2);
+    assert.equal((await current.BD.settings.getSettings()).saveMode, 'inherit');
+});
+
+test('scanning does not read full messages; backup reads the received date once per message', async () => {
+    const f = fixture();
+    let full = 0;
+    f.api.messages.getFull = async () => { full++; return { headers: { received: ['by mx; Tue, 13 Aug 2024 09:31:15 +0000'] } }; };
+    f.api.messages.listAttachments = async () => ['1.2', '1.3'].map(partName => ({ partName, contentType: 'application/pdf', name: 'a.pdf', size: 1 }));
+    const built = await f.BD.mail.buildTargetsAndStats([1, 2]);
+    assert.equal(full, 0);
+    await f.BD.runner.runBackupThenDelete(built.targets, built.metaById);
+    assert.equal(full, 2);
+    assert.ok(f.calls.downloads.every(d => d.filename.includes('20240813')));
+});
+
+test('moving to Trash deletes whole messages in batches without backups and reports failures', async () => {
+    const f = fixture(), batches = [];
+    f.api.messages.delete = async ids => {
+        batches.push([...ids]);
+        if (ids.includes(3)) throw new Error('locked');
+    };
+    const events = [];
+    const result = await f.BD.runner.trashMessages([1, 2, 3, 4, 5], { batchSize: 2, onProgress: e => events.push(e) });
+    assert.deepEqual(batches, [[1, 2], [3, 4], [5]]);
+    assert.equal(result.action, 'trash');
+    assert.equal(result.totals.totalDeleted, 3);
+    assert.equal(result.totals.totalFailedDelete, 2);
+    assert.equal(result.totals.totalUnprocessed, 0);
+    assert.deepEqual(Array.from(result.issues, i => i.id), [3, 4]);
+    assert.ok(events.every(e => e.action === 'trash'));
+    assert.equal(f.calls.downloads.length, 0);
+    assert.equal(f.calls.deleted.length, 0);
+});
+
+test('cancelling Trash moves stops before the next batch', async () => {
+    const f = fixture(), controller = new AbortController(), batches = [];
+    f.api.messages.delete = async ids => { batches.push([...ids]); controller.abort(); };
+    const result = await f.BD.runner.trashMessages([1, 2, 3], { batchSize: 2, signal: controller.signal });
+    assert.equal(result.cancelled, true);
+    assert.deepEqual(batches, [[1, 2]]);
+    assert.equal(result.totals.totalUnprocessed, 1);
+});
+
+test('Trash is reported as unavailable when Thunderbird lacks message deletion', async () => {
+    const f = fixture();
+    await assert.rejects(f.BD.runner.trashMessages([1]), /does not allow/);
 });

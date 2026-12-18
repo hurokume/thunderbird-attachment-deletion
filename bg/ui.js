@@ -10,20 +10,21 @@
     };
 
     // Register before windows.create: a page may respond before creation resolves.
-    async function waitForDialog(url, key, type) {
+    // Resolves false, or pick(message) when the page answered ok (true by default).
+    async function waitForDialog(url, key, type, pick = () => true) {
         let windowId, timer, settled = false, resolveResult;
         const closed = new Set();
         const result = new Promise(resolve => { resolveResult = resolve; });
-        const finish = ok => {
+        const finish = value => {
             if (settled) return;
             settled = true;
             clearTimeout(timer);
-            resolveResult(ok);
+            resolveResult(value);
         };
         const onMessage = (msg, sender, sendResponse) => {
             if (msg?.type !== type || msg.key !== key) return;
             sendResponse({ ack: true });
-            finish(msg.ok === true);
+            finish(msg.ok === true ? pick(msg) : false);
         };
         const onRemoved = id => {
             closed.add(id);
@@ -45,6 +46,9 @@
         }
     }
 
+    const CONFIRM_ACTIONS = ['backup-delete', 'delete', 'trash'];
+    const defaultAction = settings => settings?.backupEnabled === false ? 'delete' : 'backup-delete';
+
     async function openConfirmPageAndWait(payload) {
         const key = 'confirm_' + uuid();
         await api.storage.local.set({ [key]: payload });
@@ -53,7 +57,9 @@
             const params = new URLSearchParams({
                 key, affected: stats.affectedMessages, total: stats.totalAttachments, bytes: stats.totalBytes
             });
-            return await waitForDialog(api.runtime.getURL('ui/confirm.html?' + params), key, 'confirm-result');
+            // Resolves false or { action }: 'backup-delete', 'delete' or 'trash'.
+            return await waitForDialog(api.runtime.getURL('ui/confirm.html?' + params), key, 'confirm-result',
+                msg => ({ action: CONFIRM_ACTIONS.includes(msg.action) ? msg.action : defaultAction(payload.settings) }));
         } finally {
             await api.storage.local.remove(key);
         }

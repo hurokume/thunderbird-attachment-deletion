@@ -35,18 +35,28 @@
             }
 
             // Freeze settings for both the confirmation and the entire run.
-            const settings = await BD.settings.getSettings();
-            if (!await BD.ui.openConfirmPageAndWait({ stats, messages, settings })) return;
-            progress = await BD.ui.openProgressPage({ total: stats.totalAttachments });
-            const result = await BD.runner.runBackupThenDelete(targets, metaById, {
-                settings, signal: progress.signal,
-                onProgress: event => progress.update(event)
-            });
+            const stored = await BD.settings.getSettings();
+            const choice = await BD.ui.openConfirmPageAndWait({ stats, messages, settings: stored });
+            if (!choice) return;
+            const onProgress = event => progress.update(event);
+            let result;
+            if (choice.action === 'trash') {
+                const ids = targets.map(target => target.id);
+                progress = await BD.ui.openProgressPage({ total: ids.length, mode: 'messages' });
+                result = await BD.runner.trashMessages(ids, { signal: progress.signal, onProgress });
+            } else {
+                // The choice made in the confirmation applies to this run only.
+                const settings = { ...stored, backupEnabled: choice.action === 'backup-delete' };
+                progress = await BD.ui.openProgressPage({ total: stats.totalAttachments });
+                result = await BD.runner.runBackupThenDelete(targets, metaById, { settings, signal: progress.signal, onProgress });
+            }
             await progress.finish(result);
             const totals = result.totals;
             const title = result.cancelled ? t('cancelled') : result.issues.length ? t('completedWithErrors') : t('completed');
-            await notify(title, t('progressSummary', [totals.totalSaved, totals.totalDeleted,
-                totals.totalFailedSave + totals.totalFailedDelete, totals.totalUnprocessed].map(value => number(value))));
+            await notify(title, result.action === 'trash'
+                ? t('trashSummary', [totals.totalDeleted, totals.totalFailedDelete, totals.totalUnprocessed].map(value => number(value)))
+                : t('progressSummary', [totals.totalSaved, totals.totalDeleted,
+                    totals.totalFailedSave + totals.totalFailedDelete, totals.totalUnprocessed].map(value => number(value))));
         } catch (error) {
             if (error.name === 'AbortError') {
                 await progress?.dispose({ close: true });

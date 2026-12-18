@@ -15,7 +15,7 @@ test('options page saves normalized values and Reset restores enabled backups an
     await p.nodes.reset.click();
     assert.equal(p.nodes.dir.value, 'BulkAttachmentBackup');
     assert.equal(p.nodes.backup.checked, true);
-    assert.equal(p.nodes.mode.value, 'inherit');
+    assert.equal(p.nodes.mode.value, 'automatic');
     p.nodes.dir.value = ' New//Folder/ ';
     p.nodes.mode.value = 'ask';
     await p.nodes.save.click();
@@ -187,9 +187,8 @@ test('confirmation explicitly shows disabled backup before enabling deletion', a
         assert.ok(p.nodes['backup-mode'].textContent.includes('Backup is disabled'));
         await p.nodes.ok.click();
     } });
-    assert.equal(await f.BD.ui.openConfirmPageAndWait({
-        ...payload, settings: { backupEnabled: false }
-    }), true);
+    const choice = await f.BD.ui.openConfirmPageAndWait({ ...payload, settings: { backupEnabled: false } });
+    assert.equal(choice.action, 'delete');
     assert.equal(Object.keys(f.stored).length, 0);
 });
 
@@ -232,4 +231,82 @@ test('101-message workflow completes through real page handlers and a frozen set
     assert.equal(Object.keys(f.stored).filter(k => k.startsWith('confirm_')).length, 0);
     assert.equal(f.calls.closed.length, 3); // preflight, scan, confirmation; results stay open
     assert.ok(f.calls.notices.some(n => n.title === 'Completed'));
+});
+
+test('the confirmation offers save-and-delete, delete-only and Trash, and returns the chosen one', async () => {
+    for (const [id, action, button] of [['action-backup', 'backup-delete', 'Delete'], ['action-delete', 'delete', 'Delete without backup'],
+        ['action-trash', 'trash', 'Move to Trash']]) {
+        let p;
+        const f = fixture({ onWindow: async (win, api) => {
+            p = page('ui/confirm.js', api, win.url, confirmIds);
+            await p.ready();
+            assert.equal(p.nodes['action-backup'].checked, true);
+            for (const other of ['action-backup', 'action-delete', 'action-trash']) p.nodes[other].checked = other === id;
+            p.nodes[id].change();
+            assert.equal(p.nodes.ok.textContent, button);
+            if (action === 'trash') assert.ok(p.nodes['backup-mode'].textContent.includes('moved to Trash'));
+            await p.nodes.ok.click();
+        } });
+        assert.equal((await f.BD.ui.openConfirmPageAndWait(payload)).action, action);
+    }
+});
+
+test('asking for every file warns in the confirmation how many dialogs will open', async () => {
+    const f = fixture({ onWindow: async (win, api) => {
+        const p = page('ui/confirm.js', api, win.url, confirmIds);
+        await p.ready();
+        assert.ok(p.nodes['backup-mode'].textContent.includes('a save dialog will open for each of the 1 attachments'));
+        await p.nodes.cancel.click();
+    } });
+    assert.equal(await f.BD.ui.openConfirmPageAndWait({ ...payload, settings: { ...payload.settings, saveMode: 'ask' } }), false);
+});
+
+test('a denied Trash permission keeps the confirmation open and sends nothing', async () => {
+    let p, sent = 0;
+    const f = fixture({ onWindow: async (win, api) => {
+        api.permissions = { request: async () => false };
+        p = page('ui/confirm.js', api, win.url, confirmIds);
+        await p.ready();
+        p.nodes['action-backup'].checked = false;
+        p.nodes['action-trash'].checked = true;
+        const send = api.runtime.sendMessage;
+        api.runtime.sendMessage = async m => { sent++; return send(m); };
+        await p.nodes.ok.click();
+        assert.equal(sent, 0);
+        assert.equal(p.nodes.error.hidden, false);
+        assert.equal(p.nodes.ok.disabled, false);
+        api.runtime.sendMessage = send;
+        await p.nodes.cancel.click();
+    } });
+    assert.equal(await f.BD.ui.openConfirmPageAndWait(payload), false);
+});
+
+test('choosing Trash moves only messages with attachments and never saves or strips parts', async () => {
+    const pages = [];
+    const trashed = [];
+    const f = fixture({ onWindow: async (win, api) => {
+        const pathname = new URL(win.url).pathname;
+        if (pathname.endsWith('confirm.html')) {
+            const p = page('ui/confirm.js', api, win.url, confirmIds);
+            await p.ready();
+            p.nodes['action-backup'].checked = false;
+            p.nodes['action-trash'].checked = true;
+            await p.nodes.ok.click();
+        } else {
+            const p = page('ui/progress.js', api, win.url, progressIds);
+            pages.push(p);
+            await p.ready();
+        }
+    } });
+    f.api.mailTabs.getSelectedMessages = async () => ({ messages: [{ id: 1 }, { id: 2 }, { id: 3 }] });
+    f.api.messages.listAttachments = async id => id === 2 ? [] : [{ partName: '1.2', contentType: 'application/pdf', name: 'a.pdf', size: 3 }];
+    f.api.messages.delete = async ids => { trashed.push(...ids); };
+    await f.BD.main.deleteAllAttachmentsOnSelectedMessages();
+    assert.deepEqual(trashed, [1, 3]);
+    assert.equal(f.calls.downloads.length, 0);
+    assert.equal(f.calls.deleted.length, 0);
+    const last = pages.at(-1);
+    assert.equal(last.nodes.label.textContent, 'Completed');
+    assert.ok(last.nodes.summary.textContent.startsWith('Moved to Trash: 2'));
+    assert.ok(f.calls.notices.some(n => n.message.startsWith('Moved to Trash: 2')));
 });

@@ -13,12 +13,18 @@
         $('bar').max = n || 1;
         $('bar').value = i;
         $('pct').textContent = number(n ? Math.floor(i / n * 100) / 100 : 0, { style: 'percent', maximumFractionDigits: 0 });
-        $('label').textContent = t(mode === 'scan' ? 'progressScanCount' : 'progressAttachmentCount', [number(i), number(n)]);
+        $('label').textContent = t(mode === 'scan' ? 'progressScanCount' : mode === 'messages' ? 'progressMessageCount' : 'progressAttachmentCount',
+            [number(i), number(n)]);
     }
-    function summary(totals) {
+    function summary(totals, action) {
+        const pending = totals.totalUnprocessed ?? Math.max(0, totals.totalToDelete - totals.totalProcessed);
+        if (action === 'trash') {
+            show('summary', t('trashSummary', [totals.totalDeleted, totals.totalFailedDelete, pending].map(value => number(value))));
+            return;
+        }
         show('summary', t('progressSummary', [
             totals.totalSaved, totals.totalDeleted, totals.totalFailedSave + totals.totalFailedDelete,
-            totals.totalUnprocessed ?? Math.max(0, totals.totalToDelete - totals.totalProcessed)
+            pending
         ].map(value => number(value))));
     }
     function stop() {
@@ -49,20 +55,21 @@
             mode = 'scan';
             update(msg.i, msg.n);
         } else if (msg.type === 'progress-update') {
-            mode = 'attachments';
+            mode = msg.action === 'trash' ? 'messages' : 'attachments';
             update(msg.totals.totalProcessed, msg.totals.totalToDelete);
-            summary(msg.totals);
+            summary(msg.totals, msg.action);
             show('warn', msg.backupEnabled === false ? t('backupDisabled') : '');
         } else if (msg.type === 'progress-error') {
             show('error', details(t('operationFailed'), msg.message));
             stop();
         } else if (msg.type === 'progress-done' || msg.type === 'progress-cancelled') {
             const result = msg.result;
+            if (result.action === 'trash') mode = 'messages';
             update(result.totals.totalProcessed, result.totals.totalToDelete);
-            summary(result.totals);
+            summary(result.totals, result.action);
             $('label').textContent = result.cancelled ? t('cancelled') : result.issues.length ? t('completedWithErrors') : t('completed');
             const lines = [
-                ...result.issues.map(r => t('issueDetail', [t(r.stage === 'backup' ? 'stageBackup' : 'stageDelete'), r.id, r.partName, r.error])),
+                ...result.issues.map(r => t('issueDetail', [t(r.stage === 'backup' ? 'stageBackup' : r.stage === 'trash' ? 'stageTrash' : 'stageDelete'), r.id, r.partName, r.error])),
                 ...result.savedFiles.map(r => t('backupPathDetail', [r.id, r.partName, r.path]))
             ];
             if (lines.length) {
@@ -77,7 +84,7 @@
 
     document.addEventListener('DOMContentLoaded', async () => {
         apply();
-        document.querySelector('header .subtitle').textContent = mode === 'scan' ? t('scanning') : t('processing');
+        document.querySelector('header .subtitle').textContent = t(mode === 'scan' ? 'scanning' : mode === 'messages' ? 'processingMessages' : 'processing');
         update(0, Number(params.get('total')));
         try {
             const response = await api.runtime.sendMessage({ type: 'progress-ready', key });

@@ -93,7 +93,7 @@
      * @param {Array<number|string>} messageIds
      * @returns {{
      *   targets: Array<{id:number|string, partNames:string[]}>,
-     *   metaById: Map<any, {subject:string, stampDate:Date, stamp:string}>,
+     *   metaById: Map<any, {subject:string, dateHint:any, stamp?:string}>,
      *   stats: { affectedMessages:number, totalAttachments:number, totalBytes:number, totalSize:number, extSummary:Array<{ext:string,count:number,bytes:number}> },
      *   messages: Array<{id:any,subject:string,author:string,date:string,attachments:Array<{name:string,size:number,contentType:string}>}>,
      *   idsWithAttachments: Array<any>
@@ -109,8 +109,9 @@
         for (const id of messageIds) {
             throwIfAborted(options.signal);
             const meta = await withAbort(api.messages.get(id), options.signal);
-            const recvDate = await withAbort(deriveReceivedDate(id, meta?.date), options.signal);
-            const stamp = timestampFromDate(recvDate);
+            // Reading the full message here downloaded every attachment (slow on IMAP).
+            // The Received header is read later, only for messages that are backed up.
+            const recvDate = coerceDate(meta?.date) || new Date();
 
             const atts = await withAbort(api.messages.listAttachments(id), options.signal);
             throwIfAborted(options.signal);
@@ -126,7 +127,7 @@
             if (usable.length) {
                 affected++;
                 targets.push({ id, partNames: usable.map(a => a.partName) });
-                metaById.set(id, { subject: meta.subject || t('noSubject'), stampDate: recvDate, stamp });
+                metaById.set(id, { subject: meta.subject || t('noSubject'), dateHint: meta?.date });
 
                 messages.push({
                     id,
@@ -150,7 +151,7 @@
                 }
             } else {
                 if (!metaById.has(id)) {
-                    metaById.set(id, { subject: meta.subject || t('noSubject'), stampDate: recvDate, stamp });
+                    metaById.set(id, { subject: meta.subject || t('noSubject'), dateHint: meta?.date });
                 }
                 messages.push({
                     id,
@@ -193,6 +194,10 @@
         let failCount = 0, savedCount = 0, first = true;
         for (const { id, partNames } of targets) {
             const meta = getMeta(metaById, id);
+            if (partNames.length && !meta.stamp) {
+                const received = await withAbort(deriveReceivedDate(id, meta.dateHint), signal);
+                meta.stamp = timestampFromDate(received);
+            }
             const okSet = new Set();
             for (const partName of partNames) {
                 throwIfAborted(signal);

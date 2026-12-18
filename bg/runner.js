@@ -55,7 +55,7 @@
         };
         const issues = [], savedFiles = [];
         let cancelled = false;
-        const report = phase => onProgress({ phase, totals: { ...totals }, backupEnabled: settings.backupEnabled });
+        const report = phase => onProgress({ phase, action: 'attachments', totals: { ...totals }, backupEnabled: settings.backupEnabled });
         try {
             await report('start');
             for (let index = 0; index < targets.length; index++) {
@@ -99,8 +99,47 @@
             cancelled = true;
         }
         totals.totalUnprocessed = totals.totalToDelete - totals.totalProcessed;
-        return { totals, issues, savedFiles, cancelled, backupEnabled: settings.backupEnabled };
+        return { totals, issues, savedFiles, cancelled, backupEnabled: settings.backupEnabled, action: 'attachments' };
     }
 
-    BD.runner = { runBackupThenDelete, deleteAttachmentsSafely };
+    // Moves whole messages (and so their attachments) to Trash. Thunderbird keeps
+    // them there, so no backup is made. Batches keep cancellation responsive.
+    async function trashMessages(ids, options = {}) {
+        const { signal, onProgress = () => {}, batchSize = 50 } = options;
+        const totals = {
+            totalToDelete: ids.length, totalSaved: 0, totalDeleted: 0,
+            totalFailedSave: 0, totalFailedDelete: 0, totalProcessed: 0
+        };
+        const issues = [];
+        let cancelled = false;
+        const report = phase => onProgress({ phase, action: 'trash', totals: { ...totals }, backupEnabled: false });
+        try {
+            if (!api.messages?.delete) throw new Error(t('trashUnavailable'));
+            await report('start');
+            for (let i = 0; i < ids.length; i += batchSize) {
+                throwIfAborted(signal);
+                const batch = ids.slice(i, i + batchSize);
+                // Like attachment deletion, a submitted call settles before cancelling.
+                let error;
+                try {
+                    await api.messages.delete(batch);
+                } catch (e) {
+                    error = e.message || String(e);
+                }
+                for (const id of batch) {
+                    if (error) { totals.totalFailedDelete++; issues.push({ id, partName: '', ok: false, error, stage: 'trash' }); }
+                    else totals.totalDeleted++;
+                    totals.totalProcessed++;
+                }
+                await report('delete');
+            }
+        } catch (error) {
+            if (error.name !== 'AbortError') throw error;
+            cancelled = true;
+        }
+        totals.totalUnprocessed = totals.totalToDelete - totals.totalProcessed;
+        return { totals, issues, savedFiles: [], cancelled, backupEnabled: false, action: 'trash' };
+    }
+
+    BD.runner = { runBackupThenDelete, deleteAttachmentsSafely, trashMessages };
 })(globalThis.BD);

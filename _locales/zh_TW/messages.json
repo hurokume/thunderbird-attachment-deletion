@@ -324,7 +324,7 @@
     "message": "儲存位置"
   },
   "settingsInherit": {
-    "message": "遵循 Thunderbird 設定"
+    "message": "遵循 Thunderbird 設定（可能每個檔案都詢問）"
   },
   "settingsAsk": {
     "message": "每個檔案都詢問"
@@ -445,5 +445,80 @@
         "example": "KB"
       }
     }
+  },
+  "actionLegend": {
+    "message": "要執行的操作"
+  },
+  "actionBackupDelete": {
+    "message": "先儲存附件，再從郵件中刪除"
+  },
+  "actionDeleteOnly": {
+    "message": "僅刪除附件（不儲存）"
+  },
+  "actionTrash": {
+    "message": "將郵件（連同附件）移至垃圾桶"
+  },
+  "askEveryFileNotice": {
+    "message": "儲存位置設定為「每個檔案都詢問」：將為 $COUNT$ 個附件分別開啟儲存對話框。如需避免，請在設定中選擇「自動儲存」。",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "trashConfirmation": {
+    "message": "將把 $COUNT$ 封郵件連同附件移至垃圾桶。不會建立備份；在清空垃圾桶前可以還原。",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "moveToTrashButton": {
+    "message": "移至垃圾桶"
+  },
+  "trashPermissionDenied": {
+    "message": "未授予刪除郵件的權限。"
+  },
+  "trashUnavailable": {
+    "message": "此版本的 Thunderbird 不允許附加元件刪除郵件。"
+  },
+  "trashSummary": {
+    "message": "已移至垃圾桶：$MOVED$ · 失敗：$FAILED$ · 未處理：$PENDING$",
+    "placeholders": {
+      "moved": {
+        "content": "$1",
+        "example": "12"
+      },
+      "failed": {
+        "content": "$2",
+        "example": "12"
+      },
+      "pending": {
+        "content": "$3",
+        "example": "12"
+      }
+    }
+  },
+  "progressMessageCount": {
+    "message": "正在將郵件移至垃圾桶：$CURRENT$ / $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1",
+        "example": "12"
+      },
+      "total": {
+        "content": "$2",
+        "example": "12"
+      }
+    }
+  },
+  "processingMessages": {
+    "message": "正在將郵件移至垃圾桶"
+  },
+  "stageTrash": {
+    "message": "移至垃圾桶"
   }
 }
