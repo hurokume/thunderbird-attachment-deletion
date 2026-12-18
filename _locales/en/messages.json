@@ -324,7 +324,7 @@
     "message": "Save location"
   },
   "settingsInherit": {
-    "message": "Use Thunderbird settings"
+    "message": "Use Thunderbird settings (may ask for every file)"
   },
   "settingsAsk": {
     "message": "Ask for every file"
@@ -445,5 +445,80 @@
         "example": "KB"
       }
     }
+  },
+  "actionLegend": {
+    "message": "What should happen?"
+  },
+  "actionBackupDelete": {
+    "message": "Save attachments, then delete them from the messages"
+  },
+  "actionDeleteOnly": {
+    "message": "Delete attachments only, without saving"
+  },
+  "actionTrash": {
+    "message": "Move the messages, with their attachments, to Trash"
+  },
+  "askEveryFileNotice": {
+    "message": "Save location is set to “Ask for every file”: a save dialog will open for each of the $COUNT$ attachments. Choose “Save automatically” in Settings to avoid this.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "trashConfirmation": {
+    "message": "$COUNT$ messages will be moved to Trash, including their attachments. No backup is made; they can be restored from Trash until it is emptied.",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "moveToTrashButton": {
+    "message": "Move to Trash"
+  },
+  "trashPermissionDenied": {
+    "message": "Permission to delete messages was not granted."
+  },
+  "trashUnavailable": {
+    "message": "This version of Thunderbird does not allow the add-on to delete messages."
+  },
+  "trashSummary": {
+    "message": "Moved to Trash: $MOVED$ · Failed: $FAILED$ · Unprocessed: $PENDING$",
+    "placeholders": {
+      "moved": {
+        "content": "$1",
+        "example": "12"
+      },
+      "failed": {
+        "content": "$2",
+        "example": "12"
+      },
+      "pending": {
+        "content": "$3",
+        "example": "12"
+      }
+    }
+  },
+  "progressMessageCount": {
+    "message": "Moving messages to Trash: $CURRENT$ / $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1",
+        "example": "12"
+      },
+      "total": {
+        "content": "$2",
+        "example": "12"
+      }
+    }
+  },
+  "processingMessages": {
+    "message": "Moving messages to Trash"
+  },
+  "stageTrash": {
+    "message": "Move to Trash"
   }
 }

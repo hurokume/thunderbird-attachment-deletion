@@ -324,7 +324,7 @@
     "message": "保存先の確認"
   },
   "settingsInherit": {
-    "message": "Thunderbirdの設定に従う"
+    "message": "Thunderbird の設定に従う（ファイルごとに確認される場合あり）"
   },
   "settingsAsk": {
     "message": "ファイルごとに確認する"
@@ -445,5 +445,80 @@
         "example": "KB"
       }
     }
+  },
+  "actionLegend": {
+    "message": "実行する操作"
+  },
+  "actionBackupDelete": {
+    "message": "添付ファイルを保存してから、メールから削除する"
+  },
+  "actionDeleteOnly": {
+    "message": "添付ファイルのみ削除する（保存しない）"
+  },
+  "actionTrash": {
+    "message": "メールごと（添付ファイルを含めて）ごみ箱へ移動する"
+  },
+  "askEveryFileNotice": {
+    "message": "「保存先の確認」が「ファイルごとに確認する」になっているため、$COUNT$ 個の添付ファイルそれぞれで保存ダイアログが開きます。避けるには設定で「自動で保存する」を選んでください。",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "trashConfirmation": {
+    "message": "$COUNT$ 件のメールを添付ファイルごとごみ箱へ移動します。バックアップは作成しません。ごみ箱を空にするまでは元に戻せます。",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "moveToTrashButton": {
+    "message": "ごみ箱へ移動"
+  },
+  "trashPermissionDenied": {
+    "message": "メールを削除する権限が許可されませんでした。"
+  },
+  "trashUnavailable": {
+    "message": "このバージョンの Thunderbird では、アドオンからメールを削除できません。"
+  },
+  "trashSummary": {
+    "message": "ごみ箱へ移動: $MOVED$ · 失敗: $FAILED$ · 未処理: $PENDING$",
+    "placeholders": {
+      "moved": {
+        "content": "$1",
+        "example": "12"
+      },
+      "failed": {
+        "content": "$2",
+        "example": "12"
+      },
+      "pending": {
+        "content": "$3",
+        "example": "12"
+      }
+    }
+  },
+  "progressMessageCount": {
+    "message": "メールをごみ箱へ移動中: $CURRENT$ / $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1",
+        "example": "12"
+      },
+      "total": {
+        "content": "$2",
+        "example": "12"
+      }
+    }
+  },
+  "processingMessages": {
+    "message": "メールをごみ箱へ移動しています"
+  },
+  "stageTrash": {
+    "message": "ごみ箱へ移動"
   }
 }

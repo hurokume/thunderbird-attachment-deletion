@@ -3,8 +3,12 @@
     const api = BD.api;
     const { t, number } = globalThis.BDI18n;
     const DEFAULT_ROOT = 'BulkAttachmentBackup';
+    // Version 2: the default save mode became 'automatic'. 'inherit' follows
+    // Thunderbird's "always ask" preference, which opened a Save As dialog for
+    // every attachment.
+    const SETTINGS_VERSION = 2;
     const defaults = Object.freeze({
-        saveRoot: DEFAULT_ROOT, saveMode: 'inherit', backupEnabled: true,
+        saveRoot: DEFAULT_ROOT, saveMode: 'automatic', backupEnabled: true,
         perFileDelayMs: 0, cooldownAfterEachMessageMs: 0
     });
 
@@ -24,7 +28,7 @@
         const delay = v => Math.min(60000, Math.max(0, Math.floor(Number(v) || 0)));
         return {
             saveRoot: sanitizeSubpath(values.saveRoot),
-            saveMode: ['inherit', 'ask', 'automatic'].includes(values.saveMode) ? values.saveMode : 'inherit',
+            saveMode: ['inherit', 'ask', 'automatic'].includes(values.saveMode) ? values.saveMode : defaults.saveMode,
             backupEnabled: values.backupEnabled !== false,
             perFileDelayMs: delay(values.perFileDelayMs),
             cooldownAfterEachMessageMs: delay(values.cooldownAfterEachMessageMs)
@@ -32,15 +36,20 @@
     }
 
     async function getSettings() {
-        const stored = await api.storage.local.get(Object.keys(defaults).map(key => 'settings.' + key));
-        return normalize(Object.fromEntries(Object.entries(defaults).map(([key, value]) =>
-            [key, stored['settings.' + key] ?? value])));
+        const stored = await api.storage.local.get([...Object.keys(defaults), 'version'].map(key => 'settings.' + key));
+        const values = Object.fromEntries(Object.entries(defaults).map(([key, value]) =>
+            [key, stored['settings.' + key] ?? value]));
+        // Older versions stored the former default with every save; treat it as unset.
+        if ((stored['settings.version'] ?? 1) < 2 && values.saveMode === 'inherit') values.saveMode = defaults.saveMode;
+        return normalize(values);
     }
 
     async function setSettings(values) {
         const settings = normalize({ ...await getSettings(), ...values });
-        await api.storage.local.set(Object.fromEntries(Object.entries(settings).map(([key, value]) =>
-            ['settings.' + key, value])));
+        await api.storage.local.set({
+            ...Object.fromEntries(Object.entries(settings).map(([key, value]) => ['settings.' + key, value])),
+            'settings.version': SETTINGS_VERSION
+        });
         return settings;
     }
 

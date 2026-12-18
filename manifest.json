@@ -25,6 +25,9 @@
         "downloads",
         "storage"
     ],
+    "optional_permissions": [
+        "messagesDelete"
+    ],
     "background": {
         "scripts": [
             "bg/globals.js",

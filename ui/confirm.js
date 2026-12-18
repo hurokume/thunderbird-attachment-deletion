@@ -7,6 +7,37 @@
     const { t, number, size: humanSize, details, apply } = globalThis.BDI18n;
     const qs = (id) => document.getElementById(id);
     let previewReady = false;
+    let preview = null;
+    const ACTIONS = { 'backup-delete': 'action-backup', delete: 'action-delete', trash: 'action-trash' };
+
+    function selectedAction() {
+        return Object.keys(ACTIONS).find(action => qs(ACTIONS[action])?.checked) || 'backup-delete';
+    }
+
+    // Describe the selected action and label the button with what it will do.
+    function renderAction() {
+        if (!preview) return;
+        const action = selectedAction();
+        const settings = preview.settings || {};
+        const mode = qs('backup-mode');
+        const ok = qs('ok');
+        mode.className = 'subtitle';
+        if (action === 'backup-delete') {
+            const lines = [t('backupLocation', settings.saveRoot || 'BulkAttachmentBackup')];
+            // Every file opens a Save As dialog in this mode.
+            if (settings.saveMode === 'ask') lines.push(t('askEveryFileNotice', number(preview.totalAttachments)));
+            mode.textContent = lines.join(' ');
+            ok.textContent = t('deleteButton');
+        } else if (action === 'delete') {
+            mode.textContent = t('backupDisabledConfirmation');
+            mode.className = 'warn';
+            ok.textContent = t('deleteWithoutBackup');
+        } else {
+            mode.textContent = t('trashConfirmation', number(preview.affectedMessages));
+            mode.className = 'warn';
+            ok.textContent = t('moveToTrashButton');
+        }
+    }
 
     function setText(el, txt) { if (el) el.textContent = String(txt ?? ''); }
 
@@ -211,13 +242,6 @@
                 return;
             }
 
-            const backup = data.settings?.backupEnabled !== false;
-            qs('backup-mode').textContent = backup
-                ? t('backupLocation', data.settings?.saveRoot || 'BulkAttachmentBackup') : t('backupDisabledConfirmation');
-            if (!backup) {
-                qs('backup-mode').className = 'warn';
-                qs('ok').textContent = t('deleteWithoutBackup');
-            }
 
             const totalSelected = Array.isArray(data.messages) ? data.messages.length : 0;
             if (totalSelected > 100) showWarn(t('manyMessages', number(totalSelected)));
@@ -246,6 +270,16 @@
                     , 0);
             }
             setTop('bytes', humanSize(bytesVal));
+
+            preview = { settings: data.settings || {}, totalAttachments: totalVal, affectedMessages: affectedVal };
+            const initial = data.settings?.backupEnabled === false ? 'delete' : 'backup-delete';
+            for (const [action, id] of Object.entries(ACTIONS)) {
+                const input = qs(id);
+                if (!input) continue;
+                input.checked = action === initial;
+                input.addEventListener('change', renderAction);
+            }
+            renderAction();
             return true;
 
         } catch (e) {
@@ -260,9 +294,16 @@
         async function submit(ok) {
             if (sending || (ok && !previewReady)) return;
             sending = true;
+            const action = selectedAction();
             disableButtons();
             try {
-                const response = await api.runtime.sendMessage({ type: 'confirm-result', key, ok });
+                // Moving to Trash needs an optional permission; request it while
+                // handling the click, which counts as the user's gesture.
+                if (ok && action === 'trash' && api.permissions?.request &&
+                    !await api.permissions.request({ permissions: ['messagesDelete'] })) {
+                    throw new Error(t('trashPermissionDenied'));
+                }
+                const response = await api.runtime.sendMessage({ type: 'confirm-result', key, ok, action });
                 if (!response?.ack) throw new Error(t('previewNotFound'));
             } catch (error) {
                 showError(error.message || String(error));

@@ -103,6 +103,13 @@
 
     <footer>
         <!-- Banners (hidden until used by confirm.js) -->
+        <fieldset class="actions">
+            <legend data-i18n="actionLegend">What should happen?</legend>
+            <label><input id="action-backup" type="radio" name="action" value="backup-delete" /> <span data-i18n="actionBackupDelete">Save attachments, then delete them from the messages</span></label>
+            <label><input id="action-delete" type="radio" name="action" value="delete" /> <span data-i18n="actionDeleteOnly">Delete attachments only, without saving</span></label>
+            <label><input id="action-trash" type="radio" name="action" value="trash" /> <span data-i18n="actionTrash">Move the messages, with their attachments, to Trash</span></label>
+        </fieldset>
+
         <div id="warn" class="warn" hidden role="alert" aria-live="polite"></div>
         <div id="error" class="error" hidden role="alert" aria-live="polite"></div>
 

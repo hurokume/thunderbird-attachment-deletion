@@ -324,7 +324,7 @@
     "message": "保存位置"
   },
   "settingsInherit": {
-    "message": "遵循 Thunderbird 设置"
+    "message": "遵循 Thunderbird 设置（可能每个文件都询问）"
   },
   "settingsAsk": {
     "message": "每个文件都询问"
@@ -445,5 +445,80 @@
         "example": "KB"
       }
     }
+  },
+  "actionLegend": {
+    "message": "要执行的操作"
+  },
+  "actionBackupDelete": {
+    "message": "先保存附件，再从邮件中删除"
+  },
+  "actionDeleteOnly": {
+    "message": "仅删除附件（不保存）"
+  },
+  "actionTrash": {
+    "message": "将邮件（连同附件）移至废纸篓"
+  },
+  "askEveryFileNotice": {
+    "message": "保存位置设置为“每个文件都询问”：将为 $COUNT$ 个附件分别打开保存对话框。如需避免，请在设置中选择“自动保存”。",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "trashConfirmation": {
+    "message": "将把 $COUNT$ 封邮件连同附件移至废纸篓。不会创建备份；在清空废纸篓前可以恢复。",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "moveToTrashButton": {
+    "message": "移至废纸篓"
+  },
+  "trashPermissionDenied": {
+    "message": "未授予删除邮件的权限。"
+  },
+  "trashUnavailable": {
+    "message": "此版本的 Thunderbird 不允许扩展删除邮件。"
+  },
+  "trashSummary": {
+    "message": "已移至废纸篓：$MOVED$ · 失败：$FAILED$ · 未处理：$PENDING$",
+    "placeholders": {
+      "moved": {
+        "content": "$1",
+        "example": "12"
+      },
+      "failed": {
+        "content": "$2",
+        "example": "12"
+      },
+      "pending": {
+        "content": "$3",
+        "example": "12"
+      }
+    }
+  },
+  "progressMessageCount": {
+    "message": "正在将邮件移至废纸篓：$CURRENT$ / $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1",
+        "example": "12"
+      },
+      "total": {
+        "content": "$2",
+        "example": "12"
+      }
+    }
+  },
+  "processingMessages": {
+    "message": "正在将邮件移至废纸篓"
+  },
+  "stageTrash": {
+    "message": "移至废纸篓"
   }
 }
